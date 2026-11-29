@@ -12,7 +12,7 @@ import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 type CalendarFeed = { url: string; webcalUrl: string };
 type PushStatus = { configured: boolean; subscriptions: number };
 type CalendarFilterKind = "eventTypes" | "locations" | "profiles";
-const eventTypeOptions = ["Schulische Veranstaltung", "Probe", "Feier", "Vortrag", "Aufführung", "Konzert", "Vorbereiten", "Termin", "Sonstiges"];
+const eventTypeOptions = ["Schulische Veranstaltung", "Adventskalender", "Probe", "Feier", "Vortrag", "Aufführung", "Konzert", "Vorbereiten", "Termin", "Sonstiges"];
 
 async function emailAccessToken() {
   if (!supabase) return null;

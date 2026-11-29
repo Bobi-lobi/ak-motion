@@ -29,6 +29,7 @@ export const roleXp: Record<AssignmentRole, number> = {
 
 export const eventTypeXpLimits = [
   { type: "Schulische Veranstaltung", xp: 40 },
+  { type: "Adventskalender", xp: 50 },
   { type: "Probe", xp: 30 },
   { type: "Feier", xp: 150 },
   { type: "Vortrag", xp: 100 },
@@ -201,6 +202,7 @@ export const questDefinitions = [
 ] satisfies QuestDefinition[];
 
 export function eventMaxXp(event: CalendarEvent) {
+  if (isEventType(event, "Adventskalender")) return 50;
   const typeLimit = eventTypeXpLimit(event);
   if (typeLimit !== null) {
     return typeLimit + durationXp(event);
@@ -210,6 +212,7 @@ export function eventMaxXp(event: CalendarEvent) {
 }
 
 export function assignmentXp(event: CalendarEvent, role: AssignmentRole, attended: boolean, preparationXp = 0) {
+  if (isEventType(event, "Adventskalender")) return role === "Ton" || role === "Licht" ? 50 : 0;
   if (isEventType(event, "Termin") || role === "Teilnehmer") {
     return isEventType(event, "Vorbereiten") ? Math.min(100, Math.max(0, preparationXp)) : 0;
   }
@@ -243,6 +246,7 @@ export function isRehearsal(event: CalendarEvent) {
 }
 
 export function assignmentRolesForEventType(eventType: string): AssignmentRole[] {
+  if (normalizeEventType(eventType) === "adventskalender") return ["Licht", "Ton"];
   if (["Termin", "Vorbereiten"].some((type) => normalizeEventType(eventType) === normalizeEventType(type))) {
     return ["Teilnehmer"];
   }
@@ -302,7 +306,12 @@ export function calculatePlayerScores(
           : 0;
         const points = assignmentXp(event, assignment.role, attended, preparationXp);
 
-        basePoints += points;
+        if (isEventType(event, "Adventskalender")) {
+          if (!points) return;
+          if (!completedEventIds.has(event.id)) basePoints += points;
+        } else {
+          basePoints += points;
+        }
         if (attended) {
           attendedCount += 1;
         }

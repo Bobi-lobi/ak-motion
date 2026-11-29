@@ -5727,6 +5727,22 @@ textarea {
   margin-bottom: 34px;
 }
 
+.event-properties { margin-bottom: 14px; min-width: 0; }
+.event-files { border: 1px solid var(--line-strong); border-radius: 12px; margin: 0 0 24px; padding: 10px 12px; }
+.event-files-heading, .event-file-list li, .event-file-confirm { align-items: center; display: flex; gap: 8px; }
+.event-files-heading { justify-content: space-between; }
+.event-files-label { align-items: center; background: transparent; border: 0; color: var(--ink); cursor: pointer; display: flex; font-weight: 700; gap: 8px; min-height: 36px; padding: 4px 0; }
+.event-files-label:disabled { cursor: default; }
+.event-files small { color: var(--muted); }
+.event-file-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.event-file-list li { border-top: 1px solid var(--line-strong); min-height: 40px; }
+.event-file-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-file-list .icon-button { flex-shrink: 0; }
+.event-file-progress { display: grid; font-size: .85rem; gap: 4px; margin: 8px 0; overflow-wrap: anywhere; }
+.event-file-progress progress { accent-color: var(--blue); width: 100%; }
+.event-file-confirm { flex-wrap: wrap; font-size: .85rem; margin-top: 8px; }
+.event-file-confirm > span { overflow-wrap: anywhere; }
+
 .property-row {
   display: grid;
   grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
@@ -7459,6 +7475,16 @@ textarea {
     grid-template-columns: 1fr;
     gap: 6px;
   }
+
+  .page-modal > .page-modal-actions { background: var(--panel); }
+  .page-modal > .page-modal-inner { width: calc(100% - 28px); padding-top: 14px; }
+  .page-modal-inner > .notion-title-input { font-size: clamp(25px, 7vw, 36px); padding-bottom: 12px; }
+  .event-properties .property-row { grid-template-columns: minmax(90px, 34%) minmax(0, 1fr); gap: 8px; min-height: 40px; padding: 3px 0; }
+  .event-properties .property-label { font-size: .8rem; gap: 6px; }
+  .event-properties .property-label svg { height: 15px; width: 15px; flex-shrink: 0; }
+  .event-properties .property-label span { white-space: normal; overflow-wrap: anywhere; }
+  .event-properties .property-value .time-input-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; max-width: 158px; width: 100%; }
+  .event-properties .property-value .time-input-row input { min-width: 0; padding-inline: 3px; }
 
   .landing-copy h2 {
     font-size: 42px;
