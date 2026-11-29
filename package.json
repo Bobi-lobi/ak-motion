@@ -25,6 +25,7 @@
     "react-dom": "^19.1.0",
     "recharts": "^2.15.3",
     "source-map-js": "^1.2.2",
+    "tus-js-client": "^4.3.1",
     "web-push": "^3.6.7",
     "yjs": "^13.6.31"
   },

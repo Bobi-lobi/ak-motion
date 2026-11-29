@@ -28,6 +28,7 @@ import { createProfile, addAssignment, ratePreparation, removeAssignment, update
 import { addMonths, format, getCalendarGridDays, isDayInMonth, parseISO, subMonths, monthLabel } from "@/lib/date-utils";
 import type { AssignmentRole, Event, Profile, SessionUser } from "@/lib/types";
 import { useApp } from "@/components/app-provider";
+import { EventFiles } from "@/components/event-files";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import { assignmentRolesForEventType, eventMaxXp } from "@/lib/gamification";
 import { uploadAppMedia } from "@/lib/media-storage";
@@ -97,6 +98,7 @@ export function EventPageModal({ event, onClose }: { event: Event; onClose: () =
   const typeOptions = Array.from(
     new Set([
       "Schulische Veranstaltung",
+      "Adventskalender",
       "Probe",
       "Feier",
       "Vortrag",
@@ -329,7 +331,7 @@ export function EventPageModal({ event, onClose }: { event: Event; onClose: () =
           />
 
           {!canEditEvent ? <p className="event-readonly-notice">Abgeschlossen: Nur Admins können diese Veranstaltung noch bearbeiten.</p> : null}
-          <fieldset className="property-grid property-fieldset" disabled={!canEditEvent}>
+          <fieldset className="property-grid property-fieldset event-properties" disabled={!canEditEvent}>
             {visibleAssignmentRoles.map((role) => (
               <PropertyRow key={role} icon={<UsersRound size={18} />} label={role}>
                 <TechnicianField
@@ -458,20 +460,20 @@ export function EventPageModal({ event, onClose }: { event: Event; onClose: () =
                 onChange={(value) => patchEvent({ status: value }, { immediate: true })}
               />
             </PropertyRow>
-            <PropertyRow icon={<Paperclip size={18} />} label="Präsentationen">
-              {draftEvent.presentationFiles?.length ? (
-                <div className="attachment-list compact">
-                  {draftEvent.presentationFiles.map((file, index) => (
-                    <a href={file.url} key={`${file.name}-${index}`} download={file.name} target="_blank" rel="noreferrer">
-                      {file.name}
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <span className="property-empty">Keine Dateien</span>
-              )}
-            </PropertyRow>
           </fieldset>
+          <EventFiles
+            key={event.id}
+            eventId={event.id}
+            legacyFiles={draftEvent.presentationFiles ?? []}
+            canManage={Boolean(session && supabase)}
+            onDetach={(removed) => {
+              setDraftEvent((current) => ({
+                ...current,
+                presentationFiles: current.presentationFiles?.filter((file) => file.name !== removed.name || file.url !== removed.url)
+              }));
+              void refresh().catch(() => undefined);
+            }}
+          />
 
           {isPreparation ? (
             <section className="preparation-rating" aria-label="Vorbereitung bewerten">
