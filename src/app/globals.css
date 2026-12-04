@@ -1411,6 +1411,17 @@ select:disabled {
 }
 
 .calendar-mobile-hint { display: none; }
+.event-detail-actions { display: flex; align-items: center; gap: 4px; }
+
+@media (pointer: coarse) {
+  .calendar-board, .calendar-week-view {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .calendar-add-button, .calendar-create-action { display: none; }
+  .calendar-mobile-hint { color: var(--muted); display: block; font-size: 12px; margin: 0 0 7px; }
+}
 
 .context-scrim {
   position: fixed;

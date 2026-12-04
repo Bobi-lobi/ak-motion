@@ -13,14 +13,14 @@ export function CalendarWeekView({
   events,
   onCreate,
   onOpen,
-  onContextMenu,
+  touchMode,
   onTimeChange
 }: {
   date: Date;
   events: Event[];
   onCreate: (start: Date, end: Date) => void;
   onOpen: (eventId: string) => void;
-  onContextMenu: (eventId: string, x: number, y: number) => void;
+  touchMode: boolean;
   onTimeChange: (eventId: string, startsAt: string, endsAt: string, revert: () => void) => void;
 }) {
   function handleDrop(info: EventDropArg | EventResizeDoneArg) {
@@ -47,11 +47,10 @@ export function CalendarWeekView({
         nowIndicator
         selectable
         selectMirror
-        editable
+        editable={!touchMode}
         eventResizableFromStart
-        longPressDelay={450}
-        eventLongPressDelay={450}
-        selectLongPressDelay={450}
+        eventLongPressDelay={1200}
+        selectLongPressDelay={550}
         slotMinTime="00:00:00"
         slotMaxTime="24:00:00"
         scrollTime="07:00:00"
@@ -67,17 +66,14 @@ export function CalendarWeekView({
           end: event.endsAt,
           classNames: event.eventType.trim().toLowerCase() === "termin" ? ["is-appointment"] : []
         }))}
-        select={(info: DateSelectArg) => onCreate(info.start, info.end)}
+        select={(info: DateSelectArg) => {
+          info.view.calendar.unselect();
+          if (info.jsEvent?.type === "touchcancel" || (touchMode && info.jsEvent?.type !== "touchend")) return;
+          onCreate(info.start, info.end);
+        }}
         eventClick={(info: EventClickArg) => onOpen(info.event.id)}
         eventDidMount={(info: EventMountArg) => {
-          info.el.oncontextmenu = (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onContextMenu(info.event.id, event.clientX, event.clientY);
-          };
-        }}
-        eventWillUnmount={(info: EventMountArg) => {
-          info.el.oncontextmenu = null;
+          info.el.dataset.calendarEvent = info.event.id;
         }}
         eventDrop={handleDrop}
         eventResize={handleDrop}

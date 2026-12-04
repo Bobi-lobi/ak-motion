@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Clock, MapPin, UserCheck } from "lucide-react";
-import type { DragEvent, MouseEvent, PointerEvent } from "react";
+import type { DragEvent, MouseEvent } from "react";
 import { addAssignment, markAttendance, setAvailability } from "@/lib/data-store";
 import { formatDateTime, formatTimeRange } from "@/lib/date-utils";
 import type { AssignmentRole, Event } from "@/lib/types";
@@ -16,8 +16,7 @@ export function EventCard({
   onContextMenu,
   onDragEnd,
   onDragStart,
-  onLongPress,
-  onLongPressCancel
+  draggable = true
 }: {
   event: Event;
   compact?: boolean;
@@ -26,8 +25,7 @@ export function EventCard({
   onContextMenu?: (event: MouseEvent) => void;
   onDragEnd?: (event: DragEvent<HTMLButtonElement>) => void;
   onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
-  onLongPress?: (event: PointerEvent<HTMLButtonElement>) => void;
-  onLongPressCancel?: () => void;
+  draggable?: boolean;
 }) {
   const { data, session, refresh, updateData } = useApp();
   const canManageCalendar = Boolean(session);
@@ -48,7 +46,8 @@ export function EventCard({
           .filter(Boolean)
           .join(" ")}
         type="button"
-        draggable
+        draggable={draggable}
+        data-calendar-event={event.id}
         onClick={(clickEvent) => {
           clickEvent.stopPropagation();
           onOpen?.();
@@ -56,10 +55,6 @@ export function EventCard({
         onContextMenu={onContextMenu}
         onDragEnd={onDragEnd}
         onDragStart={onDragStart}
-        onPointerDown={(pointerEvent) => onLongPress?.(pointerEvent)}
-        onPointerUp={onLongPressCancel}
-        onPointerCancel={onLongPressCancel}
-        onPointerLeave={onLongPressCancel}
       >
         <span className="calendar-event-time">{formatTimeRange(event.startsAt, event.endsAt)}</span>
         <span className="calendar-event-title">{event.title}</span>

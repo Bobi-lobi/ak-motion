@@ -5,10 +5,10 @@ import dynamic from "next/dynamic";
 import { QRCodeSVG } from "qrcode.react";
 import { addWeeks, endOfWeek, startOfWeek, subWeeks } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { EventCard } from "@/components/event-card";
 import { EventPageModal } from "@/components/event-page-modal";
+import { useCalendarHold } from "@/components/use-calendar-hold";
 import { RouteGuard } from "@/components/route-guard";
 import { useApp } from "@/components/app-provider";
 import { createEvent, deleteEvent, updateEvent } from "@/lib/data-store";
@@ -33,7 +33,10 @@ const CalendarWeekView = dynamic(
 const weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 export default function CalendarPage() {
-  const { data, refresh, updateData } = useApp();
+  const { data, isAdmin, refresh, updateData } = useApp();
+  const hold = useCalendarHold();
+  const [touchMode, setTouchMode] = useState(false);
+  const [calendarError, setCalendarError] = useState("");
   const [month, setMonth] = useState(() => new Date());
   const [view, setView] = useState<"month" | "week">(() => loadPreferences().defaultCalendarView);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -42,20 +45,22 @@ export default function CalendarPage() {
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null);
   const [requestUrl, setRequestUrl] = useState("");
   const [requestUrlCopied, setRequestUrlCopied] = useState(false);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deletingRef = useRef(false);
   const creatingDayRef = useRef<Set<string>>(new Set());
   const lastDragEndedAtRef = useRef(0);
   const requestedEventHandledRef = useRef(false);
 
   const calendarDays = useMemo(() => getCalendarGridDays(month), [month]);
   const selectedEvent = data.events.find((event) => event.id === selectedEventId) ?? null;
+  const menuEvent = data.events.find((event) => event.id === contextMenu?.eventId);
 
-  useEffect(
-    () => () => {
-      clearLongPressTimer();
-    },
-    []
-  );
+  useEffect(() => {
+    const pointer = window.matchMedia("(pointer: coarse)");
+    function sync() { setTouchMode(pointer.matches); }
+    sync();
+    pointer.addEventListener("change", sync);
+    return () => pointer.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     setRequestUrl(new URL("/request/motion", window.location.origin).toString());
@@ -75,24 +80,39 @@ export default function CalendarPage() {
     setSelectedEventId(requestedEvent.id);
   }, [data.events]);
 
-  function clearLongPressTimer() {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
+  function showEventMenu(eventId: string, x: number, y: number) {
+    setContextMenu({
+      eventId,
+      x: Math.max(8, Math.min(x, window.innerWidth - 180)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 108))
+    });
   }
 
-  function startEventLongPress(eventId: string, pointerEvent: ReactPointerEvent<HTMLButtonElement>) {
-    if (pointerEvent.pointerType === "mouse") {
-      return;
+  function canDelete(event: Event) {
+    return !event.id.startsWith("optimistic-") && (isAdmin || event.status !== "Abgeschlossen");
+  }
+
+  async function removeEvent(event: Event) {
+    if (deletingRef.current || !canDelete(event) || !window.confirm(`„${event.title}“ wirklich löschen?`)) return;
+    deletingRef.current = true;
+    setCalendarError("");
+    setContextMenu(null);
+    setSelectedEventId(null);
+    try {
+      await deleteEvent(event.id);
+      updateData((current) => ({
+        ...current,
+        events: current.events.filter((item) => item.id !== event.id),
+        assignments: current.assignments.filter((item) => item.eventId !== event.id),
+        attendance: current.attendance.filter((item) => item.eventId !== event.id),
+        availability: current.availability.filter((item) => item.eventId !== event.id)
+      }));
+      void refresh().catch(() => undefined);
+    } catch (error) {
+      setCalendarError(error instanceof Error ? error.message : "Die Veranstaltung konnte nicht gelöscht werden.");
+    } finally {
+      deletingRef.current = false;
     }
-    pointerEvent.stopPropagation();
-    clearLongPressTimer();
-    const { clientX, clientY } = pointerEvent;
-    longPressTimerRef.current = setTimeout(() => {
-      setContextMenu({ x: clientX, y: clientY, eventId });
-      longPressTimerRef.current = null;
-    }, 650);
   }
 
   async function createEventAt(startsAt: Date, endsAt: Date) {
@@ -226,7 +246,29 @@ export default function CalendarPage() {
   return (
     <RouteGuard>
       <AppShell title="Veranstaltungskalender" contentClassName="calendar-content" titleIcon={<CalendarDays size={30} />}>
-        <section className="calendar-board-wrap">
+        <section className="calendar-board-wrap"
+          onPointerDownCapture={(pointer) => {
+            if (!(pointer.target instanceof Element)) return;
+            const eventId = pointer.target.closest<HTMLElement>("[data-calendar-event]")?.dataset.calendarEvent;
+            const { clientX, clientY } = pointer;
+            if (eventId) {
+              hold.start(pointer, () => showEventMenu(eventId, clientX, clientY));
+              return;
+            }
+            if (pointer.target.closest("button, a")) return;
+            const day = pointer.target.closest<HTMLElement>("[data-calendar-day]")?.dataset.calendarDay;
+            if (day) hold.start(pointer, () => void createEventOnDay(new Date(`${day}T12:00:00`)));
+          }}
+          onContextMenu={(menuEvent) => {
+            if (!(menuEvent.target instanceof Element)) return;
+            if (hold.suppressNativeMenu(menuEvent)) return;
+            const eventId = menuEvent.target.closest<HTMLElement>("[data-calendar-event]")?.dataset.calendarEvent;
+            if (!eventId) return;
+            menuEvent.preventDefault();
+            showEventMenu(eventId, menuEvent.clientX, menuEvent.clientY);
+          }}
+        >
+          {calendarError ? <p className="error-text" role="alert">{calendarError}</p> : null}
           <div className="calendar-board-toolbar">
             <div className="calendar-toolbar-leading">
               <div className="calendar-month-label">{calendarLabel}</div>
@@ -240,9 +282,9 @@ export default function CalendarPage() {
               </div>
             </div>
             <div className="calendar-actions">
-              <button className="icon-button calendar-create-action" type="button" aria-label="Veranstaltung hinzufügen" title="Veranstaltung hinzufügen" onClick={() => createEventOnDay(new Date())}>
+              {!touchMode ? <button className="icon-button calendar-create-action" type="button" aria-label="Veranstaltung hinzufügen" title="Veranstaltung hinzufügen" onClick={() => createEventOnDay(new Date())}>
                 <Plus size={18} />
-              </button>
+              </button> : null}
               <button className="button compact" type="button" onClick={() => setMonth(new Date())}>
                 Heute
               </button>
@@ -255,7 +297,8 @@ export default function CalendarPage() {
             </div>
           </div>
 
-          {view === "month" ? <><p className="calendar-mobile-hint">Tag antippen, um eine Veranstaltung hinzuzufügen.</p><div className="calendar-board" aria-label="Monatskalender">
+          <p className="calendar-mobile-hint">{view === "month" ? "Tag lange drücken, um eine Veranstaltung hinzuzufügen." : "Ein Zeitfeld lange drücken, um eine Veranstaltung hinzuzufügen."}</p>
+          {view === "month" ? <div className="calendar-board" aria-label="Monatskalender">
             {weekdays.map((weekday) => (
               <div className="calendar-weekday" key={weekday}>
                 {weekday}
@@ -282,10 +325,7 @@ export default function CalendarPage() {
                 <div
                   key={day.toISOString()}
                   className={dayClassName}
-                  onClick={(clickEvent) => {
-                    if (!window.matchMedia("(max-width: 700px)").matches || (clickEvent.target as HTMLElement).closest("button, a")) return;
-                    createEventOnDay(day);
-                  }}
+                  data-calendar-day={dayKey}
                   onDragEnter={(dragEvent) => {
                     if (!draggingEventId) {
                       return;
@@ -340,13 +380,8 @@ export default function CalendarPage() {
                         }
                         setSelectedEventId(event.id);
                       }}
-                      onContextMenu={(contextEvent) => {
-                        contextEvent.preventDefault();
-                        contextEvent.stopPropagation();
-                        setContextMenu({ x: contextEvent.clientX, y: contextEvent.clientY, eventId: event.id });
-                      }}
+                      draggable={!touchMode}
                       onDragStart={(dragEvent) => {
-                        clearLongPressTimer();
                         setDraggingEventId(event.id);
                         dragEvent.dataTransfer.effectAllowed = "move";
                         dragEvent.dataTransfer.setData("application/x-ak-motion-event", event.id);
@@ -357,20 +392,18 @@ export default function CalendarPage() {
                         setDragOverDayKey(null);
                         lastDragEndedAtRef.current = Date.now();
                       }}
-                      onLongPress={(pointerEvent) => startEventLongPress(event.id, pointerEvent)}
-                      onLongPressCancel={clearLongPressTimer}
                     />
                   ))}
                 </div>
               );
             })}
-          </div></> : (
+          </div> : (
             <CalendarWeekView
               date={month}
               events={uniqueEvents(data.events)}
               onCreate={(start, end) => void createEventAt(start, end)}
               onOpen={setSelectedEventId}
-              onContextMenu={(eventId, x, y) => setContextMenu({ eventId, x, y })}
+              touchMode={touchMode}
               onTimeChange={(eventId, startsAt, endsAt, revert) => void changeEventTimes(eventId, startsAt, endsAt, revert)}
             />
           )}
@@ -398,10 +431,14 @@ export default function CalendarPage() {
         ) : null}
 
         {selectedEvent ? (
-          <EventPageModal event={selectedEvent as Event} onClose={() => setSelectedEventId(null)} />
+          <EventPageModal
+            event={selectedEvent}
+            onClose={() => setSelectedEventId(null)}
+            onDelete={canDelete(selectedEvent) ? () => void removeEvent(selectedEvent) : undefined}
+          />
         ) : null}
 
-        {contextMenu ? (
+        {contextMenu && menuEvent ? (
           <div className="context-scrim" role="presentation" onClick={() => setContextMenu(null)}>
             <div
               className="calendar-context-menu"
@@ -417,29 +454,10 @@ export default function CalendarPage() {
               >
                 Öffnen
               </button>
-              <button
-                className="danger"
-                type="button"
-                onClick={async () => {
-                  const eventId = contextMenu.eventId;
-                  updateData((current) => ({
-                    ...current,
-                    events: current.events.filter((event) => event.id !== eventId),
-                    assignments: current.assignments.filter((assignment) => assignment.eventId !== eventId),
-                    attendance: current.attendance.filter((attendance) => attendance.eventId !== eventId),
-                    availability: current.availability.filter((availability) => availability.eventId !== eventId)
-                  }));
-                  await deleteEvent(contextMenu.eventId);
-                  if (selectedEventId === eventId) {
-                    setSelectedEventId(null);
-                  }
-                  setContextMenu(null);
-                  void refresh();
-                }}
-              >
+              {canDelete(menuEvent) ? <button className="danger" type="button" onClick={() => void removeEvent(menuEvent)}>
                 <Trash2 size={15} />
                 Löschen
-              </button>
+              </button> : null}
             </div>
           </div>
         ) : null}

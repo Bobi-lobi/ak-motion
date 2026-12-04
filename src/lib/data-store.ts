@@ -1288,24 +1288,12 @@ async function broadcastRemoteDataChange(reason: string) {
 
 export async function deleteEvent(eventId: string) {
   if (hasSupabaseConfig && supabase) {
-    const [{ error: availabilityError }, { error: assignmentError }, { error: attendanceError }] = await Promise.all([
-      supabase.from("event_availability").delete().eq("event_id", eventId),
-      supabase.from("event_assignments").delete().eq("event_id", eventId),
-      supabase.from("event_attendance").delete().eq("event_id", eventId)
-    ]);
-    if (availabilityError || assignmentError || attendanceError) {
-      throw new Error(
-        availabilityError?.message ??
-          assignmentError?.message ??
-          attendanceError?.message ??
-          "Veranstaltungsdaten konnten nicht entfernt werden."
-      );
-    }
-
-    const { error } = await supabase.from("events").delete().eq("id", eventId);
+    // Foreign keys remove assignments, availability and attendance atomically.
+    const { data: removed, error } = await supabase.from("events").delete().eq("id", eventId).select("id").maybeSingle();
     if (error) {
       throw new Error(error.message);
     }
+    if (!removed) throw new Error("Die Veranstaltung konnte nicht gelöscht werden. Bitte prüfe deine Berechtigung und aktualisiere den Kalender.");
     window.dispatchEvent(new Event("ak-motion-data"));
     return;
   }

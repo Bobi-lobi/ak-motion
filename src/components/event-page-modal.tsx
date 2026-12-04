@@ -11,6 +11,7 @@ import {
   MapPin,
   Paperclip,
   Trophy,
+  Trash2,
   Bold,
   Italic,
   ListChecks,
@@ -81,7 +82,7 @@ type ActivePage = {
 type DropIndicator = { top: number; targetId: string; placement: "before" | "after" };
 type BlockContextMenu = { blockId: string; x: number; y: number };
 
-export function EventPageModal({ event, onClose }: { event: Event; onClose: () => void }) {
+export function EventPageModal({ event, onClose, onDelete }: { event: Event; onClose: () => void; onDelete?: () => void }) {
   const { data, session, isAdmin, refresh, updateData } = useApp();
   const [draftEvent, setDraftEvent] = useState(event);
   const [optimisticPreparationRating, setOptimisticPreparationRating] = useState<number | null>(null);
@@ -316,9 +317,14 @@ export function EventPageModal({ event, onClose }: { event: Event; onClose: () =
               <span>Max {eventMaxXp(draftEvent)} XP</span>
             </div>
           )}
-          <button className="icon-button ghost" type="button" aria-label="Fenster schließen" onClick={onClose}>
-            <X size={18} />
-          </button>
+          <div className="event-detail-actions">
+            {onDelete ? <button className="icon-button ghost" type="button" aria-label="Veranstaltung löschen" title="Veranstaltung löschen" onClick={onDelete}>
+              <Trash2 size={18} />
+            </button> : null}
+            <button className="icon-button ghost" type="button" aria-label="Fenster schließen" onClick={onClose}>
+              <X size={18} />
+            </button>
+          </div>
         </header>
 
         <div className="page-modal-inner">
