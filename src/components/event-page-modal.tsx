@@ -11,7 +11,6 @@ import {
   MapPin,
   Paperclip,
   Trophy,
-  Trash2,
   Bold,
   Italic,
   ListChecks,
@@ -82,7 +81,7 @@ type ActivePage = {
 type DropIndicator = { top: number; targetId: string; placement: "before" | "after" };
 type BlockContextMenu = { blockId: string; x: number; y: number };
 
-export function EventPageModal({ event, onClose, onDelete }: { event: Event; onClose: () => void; onDelete?: () => void }) {
+export function EventPageModal({ event, onClose }: { event: Event; onClose: () => void }) {
   const { data, session, isAdmin, refresh, updateData } = useApp();
   const [draftEvent, setDraftEvent] = useState(event);
   const [optimisticPreparationRating, setOptimisticPreparationRating] = useState<number | null>(null);
@@ -94,6 +93,7 @@ export function EventPageModal({ event, onClose, onDelete }: { event: Event; onC
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestEventIdRef = useRef(event.id);
   const technicians = data.profiles;
+  const creatorName = technicians.find((profile) => profile.id === event.createdBy)?.name;
   const assignments = data.assignments.filter((item) => item.eventId === event.id);
   const visibleAssignmentRoles = assignmentRolesForEventType(draftEvent.eventType);
   const typeOptions = Array.from(
@@ -317,14 +317,9 @@ export function EventPageModal({ event, onClose, onDelete }: { event: Event; onC
               <span>Max {eventMaxXp(draftEvent)} XP</span>
             </div>
           )}
-          <div className="event-detail-actions">
-            {onDelete ? <button className="icon-button ghost" type="button" aria-label="Veranstaltung löschen" title="Veranstaltung löschen" onClick={onDelete}>
-              <Trash2 size={18} />
-            </button> : null}
             <button className="icon-button ghost" type="button" aria-label="Fenster schließen" onClick={onClose}>
               <X size={18} />
             </button>
-          </div>
         </header>
 
         <div className="page-modal-inner">
@@ -335,6 +330,7 @@ export function EventPageModal({ event, onClose, onDelete }: { event: Event; onC
             onChange={(changeEvent) => patchEvent({ title: changeEvent.target.value })}
             aria-label="Veranstaltungstitel"
           />
+          {creatorName ? <p className="event-created-by">Eingetragen von {creatorName}</p> : null}
 
           {!canEditEvent ? <p className="event-readonly-notice">Abgeschlossen: Nur Admins können diese Veranstaltung noch bearbeiten.</p> : null}
           <fieldset className="property-grid property-fieldset event-properties" disabled={!canEditEvent}>

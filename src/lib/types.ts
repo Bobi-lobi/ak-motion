@@ -1,3 +1,5 @@
+import type { EventColor } from "@/lib/event-colors";
+
 export type UserRole = "admin" | "technician";
 
 export type AvailabilityStatus = "committed" | "backup";
@@ -51,6 +53,8 @@ export type Event = {
   presentationFiles?: AttachmentFile[];
   requestId?: string;
   relatedEventId?: string;
+  createdBy?: string;
+  calendarColor?: EventColor | null;
   createdAt: string;
 };
 

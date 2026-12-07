@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { RequestTypeSelect } from "@/components/request-type-select";
 import { createPublicRequest } from "@/lib/data-store";
 import type { AttachmentFile, EventRequestInput } from "@/lib/types";
 
@@ -25,6 +26,7 @@ export default function PublicRequestPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [endError, setEndError] = useState("");
 
   function update<K extends keyof EventRequestInput>(key: K, value: EventRequestInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -34,10 +36,15 @@ export default function PublicRequestPage() {
     event.preventDefault();
     setError("");
 
+    if (!eventTypeOptions.includes(form.eventType)) {
+      setError("Bitte wähle eine Veranstaltungsart aus.");
+      return;
+    }
+
     const startsAt = new Date(form.startsAt);
     const endsAt = new Date(form.endsAt);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) {
-      setError("Bitte gib gültige Start- und Endzeiten ein.");
+      setEndError("Das Ende muss nach dem Beginn liegen.");
       return;
     }
 
@@ -115,7 +122,12 @@ export default function PublicRequestPage() {
               Beginn
               <input
                 value={form.startsAt}
-                onChange={(event) => update("startsAt", event.target.value)}
+                onChange={(event) => {
+                  const start = event.target.value;
+                  const invalidEnd = !!(start && form.endsAt && form.endsAt <= start);
+                  setForm((current) => ({ ...current, startsAt: start, endsAt: invalidEnd ? "" : current.endsAt }));
+                  setEndError(invalidEnd ? "Bitte wähle ein neues Ende nach dem Beginn." : "");
+                }}
                 type="datetime-local"
                 required
               />
@@ -124,10 +136,18 @@ export default function PublicRequestPage() {
               Ende
               <input
                 value={form.endsAt}
-                onChange={(event) => update("endsAt", event.target.value)}
+                min={form.startsAt || undefined}
+                aria-describedby={endError ? "request-end-error" : undefined}
+                onChange={(event) => {
+                  const end = event.target.value;
+                  const invalidEnd = !!(form.startsAt && end && end <= form.startsAt);
+                  update("endsAt", invalidEnd ? "" : end);
+                  setEndError(invalidEnd ? "Das Ende muss nach dem Beginn liegen." : "");
+                }}
                 type="datetime-local"
                 required
               />
+              {endError ? <small id="request-end-error" className="error-text" role="alert">{endError}</small> : null}
             </label>
             <label>
               Kontaktperson
@@ -142,17 +162,7 @@ export default function PublicRequestPage() {
                 required
               />
             </label>
-            <label>
-              Veranstaltungsart
-              <select value={form.eventType} onChange={(event) => update("eventType", event.target.value)} required>
-                <option value="">Bitte auswählen</option>
-                {eventTypeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <RequestTypeSelect value={form.eventType} options={eventTypeOptions} onChange={(value) => update("eventType", value)} />
             <label className="wide">
               Benötigte Technik <span className="optional-label">optional</span>
               <textarea value={form.techNeeds} onChange={(event) => update("techNeeds", event.target.value)} placeholder="Falls du schon weißt, was gebraucht wird." />

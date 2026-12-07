@@ -7,6 +7,7 @@ import deLocale from "@fullcalendar/core/locales/de";
 import type { DateSelectArg, EventClickArg, EventDropArg, EventMountArg } from "@fullcalendar/core";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import type { Event } from "@/lib/types";
+import { eventColors, readEventColor } from "@/lib/event-colors";
 
 export function CalendarWeekView({
   date,
@@ -59,13 +60,17 @@ export function CalendarWeekView({
         snapDuration="00:15:00"
         height="auto"
         expandRows
-        events={events.map((event) => ({
-          id: event.id,
-          title: event.title,
-          start: event.startsAt,
-          end: event.endsAt,
-          classNames: event.eventType.trim().toLowerCase() === "termin" ? ["is-appointment"] : []
-        }))}
+        events={events.map((event) => {
+          const color = readEventColor(event.calendarColor);
+          return {
+            id: event.id,
+            title: event.title,
+            start: event.startsAt,
+            end: event.endsAt,
+            classNames: !color && event.eventType.trim().toLowerCase() === "termin" ? ["is-appointment"] : [],
+            backgroundColor: color ? eventColors[color].background : undefined
+          };
+        })}
         select={(info: DateSelectArg) => {
           info.view.calendar.unselect();
           if (info.jsEvent?.type === "touchcancel" || (touchMode && info.jsEvent?.type !== "touchend")) return;

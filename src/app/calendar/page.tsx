@@ -11,7 +11,8 @@ import { EventPageModal } from "@/components/event-page-modal";
 import { useCalendarHold } from "@/components/use-calendar-hold";
 import { RouteGuard } from "@/components/route-guard";
 import { useApp } from "@/components/app-provider";
-import { createEvent, deleteEvent, updateEvent } from "@/lib/data-store";
+import { createEvent, deleteEvent, saveEventColor, updateEvent } from "@/lib/data-store";
+import { eventColors, type EventColor } from "@/lib/event-colors";
 import {
   addMonths,
   format,
@@ -40,7 +41,8 @@ export default function CalendarPage() {
   const [month, setMonth] = useState(() => new Date());
   const [view, setView] = useState<"month" | "week">(() => loadPreferences().defaultCalendarView);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; eventId: string } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; eventId: string; source: "hold" | "right-click" } | null>(null);
+  const [savingColor, setSavingColor] = useState(false);
   const [draggingEventId, setDraggingEventId] = useState<string | null>(null);
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null);
   const [requestUrl, setRequestUrl] = useState("");
@@ -80,16 +82,33 @@ export default function CalendarPage() {
     setSelectedEventId(requestedEvent.id);
   }, [data.events]);
 
-  function showEventMenu(eventId: string, x: number, y: number) {
+  function showEventMenu(eventId: string, x: number, y: number, source: "hold" | "right-click") {
     setContextMenu({
       eventId,
-      x: Math.max(8, Math.min(x, window.innerWidth - 180)),
-      y: Math.max(8, Math.min(y, window.innerHeight - 108))
+      source,
+      x: Math.max(8, Math.min(x, window.innerWidth - 220)),
+      y: Math.max(8, Math.min(y, window.innerHeight - (view === "week" && source === "right-click" ? 205 : 100)))
     });
   }
 
   function canDelete(event: Event) {
     return !event.id.startsWith("optimistic-") && (isAdmin || event.status !== "Abgeschlossen");
+  }
+
+  async function changeColor(event: Event, color: EventColor | null) {
+    if (savingColor || !canDelete(event)) return;
+    setSavingColor(true);
+    setCalendarError("");
+    try {
+      await saveEventColor(event.id, color);
+      updateData((current) => ({ ...current, events: current.events.map((item) => item.id === event.id ? { ...item, calendarColor: color } : item) }));
+      setContextMenu(null);
+    } catch (error) {
+      setContextMenu(null);
+      setCalendarError(error instanceof Error ? error.message : "Die Farbe konnte nicht gespeichert werden.");
+    } finally {
+      setSavingColor(false);
+    }
   }
 
   async function removeEvent(event: Event) {
@@ -252,7 +271,7 @@ export default function CalendarPage() {
             const eventId = pointer.target.closest<HTMLElement>("[data-calendar-event]")?.dataset.calendarEvent;
             const { clientX, clientY } = pointer;
             if (eventId) {
-              hold.start(pointer, () => showEventMenu(eventId, clientX, clientY));
+              hold.start(pointer, () => showEventMenu(eventId, clientX, clientY, "hold"), true);
               return;
             }
             if (pointer.target.closest("button, a")) return;
@@ -265,7 +284,7 @@ export default function CalendarPage() {
             const eventId = menuEvent.target.closest<HTMLElement>("[data-calendar-event]")?.dataset.calendarEvent;
             if (!eventId) return;
             menuEvent.preventDefault();
-            showEventMenu(eventId, menuEvent.clientX, menuEvent.clientY);
+            showEventMenu(eventId, menuEvent.clientX, menuEvent.clientY, "right-click");
           }}
         >
           {calendarError ? <p className="error-text" role="alert">{calendarError}</p> : null}
@@ -434,7 +453,6 @@ export default function CalendarPage() {
           <EventPageModal
             event={selectedEvent}
             onClose={() => setSelectedEventId(null)}
-            onDelete={canDelete(selectedEvent) ? () => void removeEvent(selectedEvent) : undefined}
           />
         ) : null}
 
@@ -454,10 +472,27 @@ export default function CalendarPage() {
               >
                 Öffnen
               </button>
-              {canDelete(menuEvent) ? <button className="danger" type="button" onClick={() => void removeEvent(menuEvent)}>
+              {contextMenu.source === "hold" && canDelete(menuEvent) ? <button className="danger" type="button" onClick={() => void removeEvent(menuEvent)}>
                 <Trash2 size={15} />
                 Löschen
               </button> : null}
+              {contextMenu.source === "right-click" && view === "week" && canDelete(menuEvent) ? (
+                <div className="calendar-color-picker" role="group" aria-label="Veranstaltungsfarbe">
+                  <span>Farbe</span>
+                  <div className="calendar-color-swatches">
+                    {(Object.keys(eventColors) as EventColor[]).map((color) => (
+                      <button key={color} type="button" aria-label={eventColors[color].label} title={eventColors[color].label}
+                        aria-pressed={menuEvent.calendarColor === color} disabled={savingColor}
+                        style={{ backgroundColor: eventColors[color].background }} onClick={() => void changeColor(menuEvent, color)}>
+                        {menuEvent.calendarColor === color ? <Check size={15} /> : null}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" disabled={savingColor || !menuEvent.calendarColor} onClick={() => void changeColor(menuEvent, null)}>
+                    Standardfarbe
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}

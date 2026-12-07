@@ -2,6 +2,7 @@
 
 import { demoData, demoPasswords } from "@/lib/demo-data";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import { readEventColor, type EventColor } from "@/lib/event-colors";
 import type {
   AppData,
   Announcement,
@@ -372,6 +373,7 @@ export async function loadRemoteData(): Promise<AppData> {
     requestsResult,
     eventsResult,
     eventRelationsResult,
+    eventColorsResult,
     availabilityResult,
     assignmentsResult,
     attendanceResult,
@@ -385,8 +387,9 @@ export async function loadRemoteData(): Promise<AppData> {
   ] = await Promise.all([
     supabase.from("profiles").select("id, name, email, avatar_url, phone, role, created_at").order("created_at", { ascending: true }),
     supabase.from("event_requests").select("id, title, starts_at, ends_at, location, contact_name, contact_email, event_type, tech_needs, notes, presentation_files, status, created_at").order("created_at", { ascending: false }),
-    supabase.from("events").select("id, title, starts_at, ends_at, location, event_type, status, contact_name, contact_email, microphone_count, tech_needs, notes, presentation_files, request_id, created_at").order("starts_at", { ascending: true }),
+    supabase.from("events").select("id, title, starts_at, ends_at, location, event_type, status, contact_name, contact_email, microphone_count, tech_needs, notes, presentation_files, request_id, created_at, created_by").order("starts_at", { ascending: true }),
     supabase.from("events").select("id, related_event_id"),
+    supabase.from("events").select("id, calendar_color"),
     supabase.from("event_availability").select("id, event_id, profile_id, status, updated_at"),
     supabase.from("event_assignments").select("id, event_id, profile_id, role, created_at"),
     supabase.from("event_attendance").select("id, event_id, profile_id, role, attended, created_at"),
@@ -403,6 +406,7 @@ export async function loadRemoteData(): Promise<AppData> {
   ]);
 
   const relatedEventById = new Map((eventRelationsResult.data ?? []).map((event) => [event.id, event.related_event_id]));
+  const colorByEventId = new Map((eventColorsResult.data ?? []).map((event) => [event.id, readEventColor(event.calendar_color)]));
   const remote: AppData = normalizeData({
     ...fallback,
     profiles: profilesResult.data ? profilesResult.data.map((profile) => ({
@@ -445,6 +449,8 @@ export async function loadRemoteData(): Promise<AppData> {
       presentationFiles: attachmentFiles(event.presentation_files),
       requestId: event.request_id ?? undefined,
       relatedEventId: relatedEventById.get(event.id) ?? undefined,
+      createdBy: event.created_by ?? undefined,
+      calendarColor: colorByEventId.get(event.id) ?? null,
       createdAt: event.created_at
     })) : fallback.events,
     availability: availabilityResult.data ? availabilityResult.data.map((availability) => ({
@@ -961,6 +967,9 @@ export async function login(email: string, password: string): Promise<SessionUse
 }
 
 export async function createPublicRequest(input: EventRequestInput) {
+  if (!(Date.parse(input.endsAt) > Date.parse(input.startsAt))) {
+    throw new Error("Das Ende muss nach dem Beginn liegen.");
+  }
   if (hasSupabaseConfig && supabase) {
     const { error } = await supabase
       .from("event_requests")
@@ -1168,6 +1177,7 @@ export async function approveRequest(requestId: string) {
     notes: `${request.notes}\nKontakt: ${request.contactName} (${request.contactEmail})`.trim(),
     presentationFiles: request.presentationFiles ?? [],
     requestId: request.id,
+    createdBy: getSession()?.id,
     createdAt: now()
   };
   data.events.unshift(event);
@@ -1226,7 +1236,7 @@ export async function createEvent(input: Omit<CalendarEvent, "id" | "createdAt">
         presentation_files: input.presentationFiles ?? [],
         request_id: input.requestId
       })
-      .select("id, title, starts_at, ends_at, location, event_type, status, contact_name, contact_email, microphone_count, tech_needs, notes, presentation_files, request_id, created_at")
+      .select("id, title, starts_at, ends_at, location, event_type, status, contact_name, contact_email, microphone_count, tech_needs, notes, presentation_files, request_id, created_at, created_by")
       .single();
     if (error || !data) {
       throw new Error(error?.message ?? "Veranstaltung konnte nicht erstellt werden.");
@@ -1255,6 +1265,7 @@ export async function createEvent(input: Omit<CalendarEvent, "id" | "createdAt">
       notes: data.notes,
       presentationFiles: attachmentFiles(data.presentation_files),
       requestId: data.request_id ?? undefined,
+      createdBy: data.created_by ?? undefined,
       createdAt: data.created_at
     } satisfies CalendarEvent;
   }
@@ -1262,6 +1273,7 @@ export async function createEvent(input: Omit<CalendarEvent, "id" | "createdAt">
   const data = loadData();
   const event: CalendarEvent = {
     ...input,
+    createdBy: getSession()?.id,
     id: id("event"),
     createdAt: now()
   };
@@ -1491,6 +1503,17 @@ export async function updateEvent(eventId: string, patch: Partial<CalendarEvent>
     window.dispatchEvent(new Event("ak-motion-data"));
     return;
   }
+}
+
+export async function saveEventColor(eventId: string, color: EventColor | null) {
+  if (supabase) {
+    const { data, error } = await supabase.from("events").update({ calendar_color: color }).eq("id", eventId).select("id").maybeSingle();
+    if (error?.code === "PGRST204" || error?.code === "42703") {
+      throw new Error("Die Farbauswahl benötigt zuerst die Kalender-Migration auf dem NAS.");
+    }
+    if (error || !data) throw new Error("Die Farbe konnte nicht gespeichert werden. Bitte prüfe deine Berechtigung.");
+  }
+  updateLocalEvent(eventId, { calendarColor: color });
 }
 
 export async function updateProfile(profileId: string, patch: Partial<Pick<Profile, "avatarUrl" | "name" | "phone">>) {
