@@ -63,8 +63,8 @@ export function useCalendarHold() {
     };
   }, []);
 
-  function start(event: PointerEvent, action: () => void, allowMouse = false) {
-    if ((!allowMouse && event.pointerType === "mouse") || !event.isPrimary || event.button !== 0) return;
+  function start(event: PointerEvent, action: () => void) {
+    if (event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     pending.current = { id: event.pointerId, x: event.clientX, y: event.clientY, since: performance.now(), action };
   }
 
