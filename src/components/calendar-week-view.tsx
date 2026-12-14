@@ -67,7 +67,8 @@ export function CalendarWeekView({
             title: event.title,
             start: event.startsAt,
             end: event.endsAt,
-            classNames: !color && event.eventType.trim().toLowerCase() === "termin" ? ["is-appointment"] : [],
+            classNames: color ? ["has-calendar-color"] : event.eventType.trim().toLowerCase() === "termin" ? ["is-appointment"] : [],
+            borderColor: color ? eventColors[color].accent : undefined,
             backgroundColor: color ? eventColors[color].background : undefined
           };
         })}

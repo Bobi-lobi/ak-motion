@@ -1,5 +1,6 @@
 "use client";
 
+import { readableReferences } from "@/lib/chat-completion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
@@ -113,7 +114,7 @@ export function NotificationDispatcher() {
         const notificationId = `chat:${message.id}`;
         const chatSeenKey = `${seenKey}:chat`;
         const author = profilesRef.current.find((profile) => profile.id === message.author_id);
-        const body = message.body?.trim() || (message.attachments?.length ? "Hat ein Bild oder eine Datei gesendet." : "Neue Nachricht");
+        const body = readableReferences(message.body ?? "").trim() || (message.attachments?.length ? "Hat ein Bild oder eine Datei gesendet." : "Neue Nachricht");
         void notifyChatMessageOnce(chatSeenKey, {
           body,
           href: "/chat",

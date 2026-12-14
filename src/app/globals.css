@@ -241,7 +241,7 @@ body:has(.chat-page), .workspace:has(.chat-page) { height: 100dvh; overflow: hid
 .chat-event-suggestions { background: var(--panel-elevated); border: 1px solid var(--line-strong); border-radius: 7px; bottom: calc(100% - 3px); box-shadow: var(--shadow); display: grid; left: max(16px, 8vw); max-height: 270px; min-width: min(420px, calc(100vw - 32px)); overflow-y: auto; padding: 7px; position: absolute; z-index: 25; }
 .chat-event-suggestions > span { color: var(--muted); font-size: .68rem; font-weight: 750; padding: 5px 8px; text-transform: uppercase; }
 .chat-event-suggestions button { align-items: center; background: transparent; border: 0; border-radius: 5px; color: var(--ink); display: flex; gap: 9px; padding: 8px; text-align: left; }
-.chat-event-suggestions button:hover { background: var(--blue-soft); }
+.chat-event-suggestions button.is-selected, .chat-event-suggestions button:hover { background: var(--blue-soft); }
 .chat-event-suggestions button > span { display: grid; gap: 2px; }
 .chat-event-suggestions small { color: var(--muted); }
 .chat-drop-overlay { align-items: center; backdrop-filter: blur(7px); background: rgba(20,20,20,.78); border: 2px dashed var(--blue); color: var(--blue); display: flex; flex-direction: column; gap: 12px; inset: 12px; justify-content: center; pointer-events: none; position: absolute; z-index: 40; }
@@ -1412,12 +1412,6 @@ select:disabled {
 
 .calendar-mobile-hint { display: none; }
 .event-created-by { color: var(--muted); font-size: .78rem; margin: -4px 0 16px; }
-.calendar-color-picker { border-top: 1px solid var(--line); display: grid; gap: 6px; padding: 8px; }
-.calendar-color-picker > span { color: var(--muted); font-size: .75rem; }
-.calendar-color-swatches { display: flex; gap: 5px; }
-.calendar-color-swatches button { border: 1px solid var(--line-strong); border-radius: 6px; justify-content: center; min-height: 29px; padding: 0; width: 29px; }
-.calendar-color-picker button:disabled { opacity: .5; }
-
 .request-type-picker { display: grid; gap: 6px; min-width: 0; }
 .request-type-picker > span { color: var(--muted); font-size: .85rem; font-weight: 650; }
 .request-type-picker .request-type-trigger { align-items: center; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); display: flex; gap: 8px; justify-content: space-between; min-height: 44px; padding: 9px 12px; text-align: left; }
@@ -1444,33 +1438,60 @@ select:disabled {
 .calendar-context-menu {
   position: fixed;
   z-index: 61;
-  display: grid;
-  min-width: 160px;
-  overflow: hidden;
+  width: min(256px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 6px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--panel-elevated);
-  box-shadow: var(--shadow);
+  box-shadow: 0 16px 48px #0006;
 }
-
+.calendar-menu-title {
+  display: block;
+  padding: 8px 10px;
+  font-size: .86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .calendar-context-menu button {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink);
-  padding: 0 12px;
-  text-align: left;
+  padding: 0 10px;
+  font-size: .82rem;
 }
-
-.calendar-context-menu button:hover {
-  background: rgba(255, 255, 255, 0.07);
+.calendar-context-menu button:hover:not(:disabled) { background: #ffffff10; }
+.calendar-context-menu button.danger { color: var(--red); }
+.calendar-color-picker { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 9px; }
+.calendar-color-picker > span { display: flex; justify-content: space-between; padding: 0 10px; color: var(--muted); font-size: .76rem; }
+.calendar-color-picker b { color: var(--ink); font-weight: 500; }
+.calendar-color-swatches { display: flex; justify-content: space-between; padding: 12px 10px; }
+.calendar-color-swatches button {
+  width: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  justify-content: center;
+  padding: 0;
+  color: #141414;
+  transition: transform .12s;
 }
-
-.calendar-context-menu button.danger {
-  color: var(--red);
+.calendar-color-swatches button:hover:not(:disabled) { transform: scale(1.09); }
+.calendar-color-swatches button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 3px; }
+.calendar-color-picker button:disabled { opacity: .48; }
+.calendar-week-view .fc-event.has-calendar-color { border-inline-start-style: solid; border-inline-start-width: 3px; }
+.calendar-color-note {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  z-index: 65; background: var(--panel-elevated); color: var(--ink); box-shadow: var(--shadow);
+  border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 16px;
+  width: min(390px, 92vw); font-size: .86rem;
 }
 
 .stack {
@@ -7562,3 +7583,13 @@ textarea {
   }
 
 }
+
+.chat-event-suggestions {
+  width: min(420px, calc(100% - 32px));
+  min-width: 0;
+  max-height: min(270px, 42dvh);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.chat-event-link { max-width: 100%; overflow-wrap: anywhere; }
+.chat-topbar > .icon-button { margin-left: auto; flex-shrink: 0; }

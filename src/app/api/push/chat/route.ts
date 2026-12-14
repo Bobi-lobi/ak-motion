@@ -1,3 +1,4 @@
+import { readableReferences } from "@/lib/chat-completion";
 import { NextResponse } from "next/server";
 import webpush from "web-push";
 import { requireUserFromRequest, supabaseAdmin } from "@/lib/supabase-admin";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     const relatedConversation = message.chat_conversations as unknown as { name?: string } | { name?: string }[] | null;
     const conversationName = (Array.isArray(relatedConversation) ? relatedConversation[0]?.name : relatedConversation?.name) ?? "Chat";
     const payload = JSON.stringify({
-      body: message.body?.trim() || (attachments.length ? "Hat ein Bild oder eine Datei gesendet." : "Neue Nachricht"),
+      body: readableReferences(message.body ?? "").trim() || (attachments.length ? "Hat ein Bild oder eine Datei gesendet." : "Neue Nachricht"),
       href: "/chat",
       icon: "/ak-motion-logo.png",
       tag: `chat:${message.id}`,

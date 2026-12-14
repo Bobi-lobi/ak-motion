@@ -450,7 +450,9 @@ export async function loadRemoteData(): Promise<AppData> {
       requestId: event.request_id ?? undefined,
       relatedEventId: relatedEventById.get(event.id) ?? undefined,
       createdBy: event.created_by ?? undefined,
-      calendarColor: colorByEventId.get(event.id) ?? null,
+      calendarColor: missingColorColumn(eventColorsResult.error?.code)
+        ? localColor(authData.session?.user.id, event.id)
+        : colorByEventId.get(event.id) ?? null,
       createdAt: event.created_at
     })) : fallback.events,
     availability: availabilityResult.data ? availabilityResult.data.map((availability) => ({
@@ -1505,15 +1507,37 @@ export async function updateEvent(eventId: string, patch: Partial<CalendarEvent>
   }
 }
 
+function missingColorColumn(code?: string) {
+  return code === "PGRST204" || code === "42703";
+}
+
+function localColor(userId: string | undefined, eventId: string) {
+  try {
+    return userId ? readEventColor(localStorage.getItem(`motion:color:${userId}:${eventId}`)) : null;
+  } catch { return null; }
+}
+
 export async function saveEventColor(eventId: string, color: EventColor | null) {
-  if (supabase) {
-    const { data, error } = await supabase.from("events").update({ calendar_color: color }).eq("id", eventId).select("id").maybeSingle();
-    if (error?.code === "PGRST204" || error?.code === "42703") {
-      throw new Error("Die Farbauswahl benötigt zuerst die Kalender-Migration auf dem NAS.");
-    }
-    if (error || !data) throw new Error("Die Farbe konnte nicht gespeichert werden. Bitte prüfe deine Berechtigung.");
+  if (!supabase) {
+    updateLocalEvent(eventId, { calendarColor: color });
+    return "demo";
   }
-  updateLocalEvent(eventId, { calendarColor: color });
+  const { data, error } = await supabase.from("events").update({ calendar_color: color })
+    .eq("id", eventId).select("id, calendar_color").maybeSingle();
+  if (missingColorColumn(error?.code)) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("Bitte melde dich erneut an.");
+    const key = `motion:color:${session.user.id}:${eventId}`;
+    if (color) localStorage.setItem(key, color);
+    else localStorage.removeItem(key);
+    return "local";
+  }
+  if (error || !data || data.calendar_color !== color) {
+    throw new Error(error?.code === "42501" || (!error && !data)
+      ? "Du darfst die Farbe dieser Veranstaltung nicht ändern."
+      : "Farbe konnte nicht gespeichert werden. Bitte versuche es erneut.");
+  }
+  return "shared";
 }
 
 export async function updateProfile(profileId: string, patch: Partial<Pick<Profile, "avatarUrl" | "name" | "phone">>) {
@@ -2056,7 +2080,7 @@ export async function updateChatConversation(conversationId: string, patch: { na
   if (patch.name !== undefined) values.name = patch.name.trim();
   if (patch.description !== undefined) values.description = patch.description.trim();
   if (patch.imageUrl !== undefined) values.image_url = patch.imageUrl || null;
-  const { error } = await supabase.from("chat_conversations").update(values).eq("id", conversationId);
+  const { error } = await supabase.from("chat_conversations").update(values).eq("id", conversationId).select("id").single();
   if (error) throw new Error(error.message);
   if (patch.memberIds) {
     const { data: existing, error: existingError } = await supabase.from("chat_conversation_members").select("profile_id").eq("conversation_id", conversationId);
